@@ -1,0 +1,20 @@
+name: Commercial license
+description: Ask about using SEO-SOM outside the terms of the AGPL
+title: "Commercial license: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Leave out email addresses, phone numbers, budgets and anything confidential. We'll agree on a private way to talk in the replies.
+  - type: input
+    id: organization
+    attributes:
+      label: Organization
+      description: Optional. Leave it blank if you'd rather not say in public.
+  - type: textarea
+    id: use
+    attributes:
+      label: How would you like to use SEO-SOM?
+      description: A general description is enough, such as "inside a closed-source product".
+    validations:
+      required: true

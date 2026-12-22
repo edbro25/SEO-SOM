@@ -1,0 +1,11 @@
+name: Idea
+description: Suggest an improvement or a research source
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like SEO-SOM to do?
+      description: Describe the problem it would solve for you.
+    validations:
+      required: true

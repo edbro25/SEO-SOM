@@ -4,6 +4,8 @@ A research platform that leverages SEO and various integrations to uncover Servi
 
 > **Status:** early sandbox. Every opportunity, search volume and score in it is simulated.
 
+![SEO-SOM dashboard showing monthly searches compared with the year before, average scores by source, and the ranked top 10 opportunities](assets/dashboard.png)
+
 ## Mission
 
 Discover evidence-backed business and product opportunities worth pursuing, in any industry or product category, based on search parameters the user defines.
@@ -47,10 +49,14 @@ To add a real source, write a class with the same `fetch` method as `SimulatedSo
 
 Run the tests with `.venv/bin/pytest`.
 
+## Contributing
+
+Bug reports and ideas are welcome, but outside code isn't being accepted yet. See [how to contribute](CONTRIBUTING.md). Report security problems [privately](SECURITY.md).
+
 ## License
 
 Copyright (C) 2026 edbro25
 
 SEO-SOM is licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may use, modify, and share it, including commercially, under the terms of that license. If you distribute a modified version or let users interact with one over a network, you must offer those users its source code under the same license.
 
-For use outside the terms of the AGPL, contact the copyright holder about a separate commercial license.
+For use outside the terms of the AGPL, [ask about a commercial license](https://github.com/edbro25/SEO-SOM/issues/new?template=commercial-license.yml). That form is public, so leave out contact details and anything confidential.

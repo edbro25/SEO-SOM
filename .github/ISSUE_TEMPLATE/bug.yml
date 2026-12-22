@@ -1,0 +1,21 @@
+name: Bug report
+description: Something in the sandbox doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: Include the steps to see it, and any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Python version, operating system and browser
