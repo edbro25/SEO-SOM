@@ -4,6 +4,12 @@ A research platform that leverages SEO and various integrations to uncover Servi
 
 > **Status:** early stage. No code has been released yet.
 
+## Mission
+
+Discover evidence-backed business and product opportunities worth pursuing, in any industry or product category, based on search parameters the user defines.
+
+You set the objective, such as "underserved B2B markets" or "household products with growing demand". SEO-SOM then adapts its research methods and sources to that objective, and returns ranked opportunities with the evidence behind them.
+
 ## License
 
 Copyright (C) 2026 edbro25
