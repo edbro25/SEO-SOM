@@ -51,62 +51,91 @@ function toast(message, action) {
 const guard = (fn) => async (...args) => { try { await fn(...args); } catch (error) { toast(error.message); } };
 
 // Charts ---------------------------------------------------------------
-function lineChart(points, label) {
-  const small = innerWidth < 600; // keeps labels readable on phones
-  const W = small ? 320 : 640, H = 220, left = 48, right = 52, top = 14, bottom = 26;
+// A light trail: each month is a flat run, and every turn is a rounded right angle.
+function trailPath(volumes, left, step, y) {
+  let d = `M${left},${y(volumes[0])}`;
+  volumes.forEach((volume, i) => {
+    const x = left + (i + 1) * step;
+    if (i === volumes.length - 1) { d += `H${x}`; return; }
+    const from = y(volume), to = y(volumes[i + 1]);
+    const r = Math.min(6, Math.abs(to - from) / 2, step / 2), way = Math.sign(to - from);
+    d += r < .5 ? `H${x}V${to}` : `H${x - r}Q${x},${from} ${x},${from + way * r}V${to - way * r}Q${x},${to} ${x + r},${to}`;
+  });
+  return d;
+}
+
+// Compares the last 12 months with the 12 before them.
+function trailChart(points, label, width) {
+  const before = points.slice(0, 12), now = points.slice(12);
+  const W = innerWidth < 600 ? 320 : width, H = 200, left = 42, right = 52, top = 10, bottom = 26;
   const max = Math.max(...points.map((p) => p.volume));
-  const rough = max / 4, power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map((n) => n * power).find((n) => n >= rough);
-  const ceiling = step * Math.ceil(max / step);
-  const x = (i) => left + (i * (W - left - right)) / (points.length - 1);
+  const rough = max / 3, power = 10 ** Math.floor(Math.log10(rough));
+  const tick = [1, 2, 2.5, 5, 10].map((n) => n * power).find((n) => n >= rough);
+  const ceiling = tick * Math.ceil(max / tick);
+  const step = (W - left - right) / 12;
+  const middle = (i) => left + (i + .5) * step;
   const y = (v) => top + (1 - v / ceiling) * (H - top - bottom);
-  const chart = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${label}: ${whole(points[0].volume)} in ${monthName(points[0].month)}, ${whole(points.at(-1).volume)} in ${monthName(points.at(-1).month)}` });
-  for (let v = 0; v <= ceiling + step / 2; v += step) {
+  const chart = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${label}: ${whole(now[11].volume)} in ${monthName(now[11].month)}, compared with ${whole(before[11].volume)} a year earlier` });
+  for (let v = 0; v <= ceiling + tick / 2; v += tick) {
     chart.append(svg("line", { class: "grid", x1: left, x2: W - right, y1: y(v), y2: y(v) }), svg("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, compact(v)));
   }
-  points.forEach((p, i) => { if (small ? i === 0 || i === points.length - 1 : i % 6 === 0 || i === points.length - 1) chart.append(svg("text", { x: x(i), y: H - 6, "text-anchor": "middle" }, monthName(p.month))); });
-  const path = points.map((p, i) => `${i ? "L" : "M"}${x(i)},${y(p.volume)}`).join("");
-  const last = points.length - 1;
+  const every = W < 400 ? 3 : 1;
+  now.forEach((p, i) => { if ((11 - i) % every === 0) chart.append(svg("text", { x: middle(i), y: H - 4, "text-anchor": "middle" }, monthName(p.month).slice(0, 3))); });
   const cross = svg("line", { class: "cross", y1: top, y2: H - bottom, visibility: "hidden" });
-  const dot = svg("circle", { class: "dot", r: 5, cx: x(last), cy: y(points[last].volume) });
-  chart.append(svg("path", { class: "area", d: `${path}L${x(last)},${y(0)}L${x(0)},${y(0)}Z` }), cross, svg("path", { class: "line", d: path }), dot, svg("text", { class: "end", x: x(last) + 9, y: y(points[last].volume) + 4 }, compact(points[last].volume)));
+  chart.append(cross);
+  const ends = [["before", before], ["now", now]].map(([name, series]) => {
+    chart.append(svg("path", { class: `trail ${name}`, pathLength: 1, d: trailPath(series.map((p) => p.volume), left, step, y) }));
+    const head = svg("circle", { class: `head ${name}`, r: 4, cx: W - right, cy: y(series[11].volume) });
+    chart.append(head);
+    return head;
+  });
+  chart.append(svg("text", { class: "end", x: W - right + 9, y: y(now[11].volume) + 4 }, compact(now[11].volume)));
+  // The earlier year is labeled only when the two numbers won't touch.
+  if (Math.abs(y(now[11].volume) - y(before[11].volume)) > 17) chart.append(svg("text", { x: W - right + 9, y: y(before[11].volume) + 4 }, compact(before[11].volume)));
 
   const tip = el("div", { class: "tip", hidden: true });
-  const show = (i) => {
-    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
-    dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(points[i].volume));
-    tip.replaceChildren(el("b", {}, whole(points[i].volume)), monthName(points[i].month));
-    tip.style.left = `${Math.min(90, Math.max(10, (x(i) / W) * 100))}%`;
-    tip.hidden = false;
-  };
-  const hide = () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); dot.setAttribute("cx", x(last)); dot.setAttribute("cy", y(points[last].volume)); };
+  const place = (i) => ends.forEach((head, n) => {
+    head.setAttribute("cx", i == null ? W - right : middle(i));
+    head.setAttribute("cy", y([before, now][n][i ?? 11].volume));
+  });
   chart.addEventListener("pointermove", (event) => {
     const box = chart.getBoundingClientRect();
     const at = ((event.clientX - box.left) / box.width) * W;
-    show(Math.max(0, Math.min(last, Math.round(((at - left) / (W - left - right)) * last))));
+    const i = Math.max(0, Math.min(11, Math.floor((at - left) / step)));
+    cross.setAttribute("x1", middle(i)); cross.setAttribute("x2", middle(i)); cross.setAttribute("visibility", "visible");
+    place(i);
+    tip.replaceChildren(...[["now", now[i]], ["before", before[i]]].map(([name, p]) => el("div", { class: "legend" }, el("span", { class: name }, el("b", {}, whole(p.volume)), ` ${monthName(p.month)}`))));
+    tip.style.left = `${Math.min(84, Math.max(16, (middle(i) / W) * 100))}%`;
+    tip.hidden = false;
   });
-  chart.addEventListener("pointerleave", hide);
+  chart.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); place(null); });
   const values = el("details", { class: "values" }, el("summary", {}, "Show monthly values"),
-    el("div", { tabindex: "0" }, table(["Month", "Searches"], points.map((p) => [monthName(p.month), whole(p.volume)]))));
+    el("div", { tabindex: "0" }, table(["Month", "Searches", "Year before"], now.map((p, i) => [monthName(p.month), whole(p.volume), whole(before[i].volume)]))));
   return el("div", {}, el("div", { class: "chart" }, chart, tip), values);
 }
 const table = (heads, rows) => el("table", {},
   el("thead", {}, el("tr", {}, heads.map((h) => el("th", { scope: "col" }, h)))),
   el("tbody", {}, rows.map((r) => el("tr", {}, r.map((c) => el("td", {}, c))))));
 
-function strip(criteria) {
-  const text = Object.entries(CRITERIA).map(([key, name]) => `${name}: ${criteria[key]?.toFixed(1) ?? "no evidence"}`).join(", ");
-  return el("span", { class: "strip", role: "img", "aria-label": text, title: text.replaceAll(", ", "\n") },
-    Object.keys(CRITERIA).map((key) => {
-      const bar = el("i", { class: criteria[key] == null ? "none" : "" });
-      if (criteria[key] != null) bar.style.height = `${criteria[key] * 20}%`;
-      return bar;
-    }));
+// Six arcs, clockwise from the top in CRITERIA order. A longer cyan arc is a higher score.
+function disc(criteria) {
+  const text = Object.entries(CRITERIA).map(([key, name]) => `${name}: ${criteria[key]?.toFixed(1) ?? "no evidence"}`);
+  const ring = svg("svg", { class: "disc", viewBox: "0 0 28 28", role: "img", "aria-label": text.join(", ") });
+  const point = (deg) => { const a = ((deg - 90) * Math.PI) / 180; return `${(14 + 11.5 * Math.cos(a)).toFixed(2)},${(14 + 11.5 * Math.sin(a)).toFixed(2)}`; };
+  const arc = (from, size, name) => svg("path", { class: name, d: `M${point(from)}A11.5,11.5 0 0 1 ${point(from + size)}` });
+  ring.append(svg("title", {}, text.join("\n")));
+  Object.keys(CRITERIA).forEach((key, i) => {
+    if (criteria[key] == null) return; // no evidence leaves a gap in the ring
+    const size = Math.max(3, ((criteria[key] - 1) / 4) * 50); // 1 is nearly empty, 5 is full
+    ring.append(arc(i * 60 + 5, 50, "track"), arc(i * 60 + 5, size, "fill"));
+  });
+  return ring;
 }
 
 // Dashboard ------------------------------------------------------------
 let openId = null;
 let latest = 0;
+let drawn = false;
 
 function query() {
   const params = new URLSearchParams();
@@ -125,7 +154,10 @@ async function loadDashboard() {
     ]);
     if (request !== latest) return; // a newer search has started
     renderPlan(plan);
-    $("trend").replaceChildren(trend.length ? lineChart(trend, "Combined monthly searches") : el("p", { class: "sub" }, "No search volume to show."));
+    $("trend").replaceChildren(trend.length ? trailChart(trend, "Combined monthly searches", 700) : el("p", { class: "sub" }, "No search volume to show."));
+    $("trend").classList.toggle("drawing", !drawn); // the trails ride in once, on the first load
+    drawn = true;
+    setTimeout(() => $("trend").classList.remove("drawing"), 1200); // never leave the chart half drawn
     renderSources(sources);
     renderBoard(board);
     renderDismissed(dismissed);
@@ -147,22 +179,23 @@ function renderSources(sources) {
     meter.firstChild.style.width = `${(s.average_score ?? 0) * 20}%`;
     return el("tr", { class: s.enabled && s.signal_count ? "" : "off" },
       el("td", { title: s.measures }, s.name),
-      el("td", {}, s.average_score ? meter : s.enabled ? "Not used here" : "Turned off"),
+      el("td", {}, s.average_score ? meter : s.enabled ? "Not used" : "Off"),
       el("td", { class: "num" }, s.average_score?.toFixed(1) ?? ""));
   });
   $("sources").replaceChildren(el("table", { class: "source-table" },
-    el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Source"), el("th", { scope: "col" }, "Average"), el("th", { scope: "col", class: "num" }, "Score"))), el("tbody", {}, rows)));
+    el("thead", { class: "unseen" }, el("tr", {}, ["Source", "Average", "Score out of 5"].map((h) => el("th", { scope: "col" }, h)))), el("tbody", {}, rows)));
 }
 
 function renderBoard({ total, items }) {
-  $("board-title").textContent = items.length === 10 ? "Top 10 opportunities" : "Top opportunities";
-  $("board-sub").textContent = `Showing ${items.length} of ${total}. Select a name for the evidence, or × to rule one out.`;
+  $("trend-title").textContent = `Monthly searches, top ${items.length} combined`;
+  $("board-title").textContent = items.length === 10 ? "Top 10" : `Top ${items.length}`;
+  $("board-sub").textContent = `From ${total} matches. Select a name for the evidence, or × to rule it out.`;
   $("export-csv").disabled = $("export-sheets").disabled = !items.length;
   if (!items.length) {
     $("board").replaceChildren(el("p", { class: "empty" }, "Nothing matches this search. Clear a filter, or restore something you ruled out."));
     return;
   }
-  const head = [["Rank", "num"], ["Opportunity"], ["Six scores", "strip-cell"], ["Score", "num"], ["Confidence", "num opt"], ["Searches a month", "num opt"], ["Yearly growth", "num opt"], ["Estimated SOM", "num opt"], [el("span", { class: "sub" }, "Rule out")]];
+  const head = [["Rank", "num"], ["Opportunity"], ["Six scores"], ["Overall", "num"], ["Searches a month", "num opt"], ["Yearly growth", "num opt"], ["Estimated SOM", "num opt"], [el("span", { class: "unseen" }, "Rule out")]];
   const body = el("tbody");
   for (const item of items) {
     const open = item.id === openId;
@@ -183,9 +216,8 @@ function renderBoard({ total, items }) {
     const row = el("tr", { class: "row", "data-open": String(open) },
       el("td", { class: "rank" }, String(item.rank)),
       el("td", {}, name, el("div", { class: "sub" }, item.customers)),
-      el("td", { class: "strip-cell" }, strip(item.criteria)),
+      el("td", {}, disc(item.criteria)),
       el("td", { class: "num score" }, item.score.toFixed(2)),
-      el("td", { class: "num opt" }, Math.round(item.confidence * 100) + "%"),
       el("td", { class: "num opt" }, whole(item.monthly_searches)),
       el("td", { class: "num opt" }, percent(item.yearly_growth)),
       el("td", { class: "num opt" }, money(item.som.base)),
@@ -195,23 +227,31 @@ function renderBoard({ total, items }) {
   $("board").replaceChildren(el("table", { class: "board" }, el("thead", {}, el("tr", {}, head.map(([text, cls = ""]) => el("th", { scope: "col", class: cls }, text)))), body));
 }
 
+// Always the same nine facts in the same order, so opportunities are quick to compare.
+function brief(item) {
+  const { som } = item;
+  const lines = [
+    ["Problem", item.problem],
+    ["Customers", item.customers],
+    ["Regions", item.geographies.join(", ")],
+    ["Competitors", item.competitors.join(", ")],
+    ["Monetization", item.monetization],
+    ["Cost to start", `${money(item.startup_cost_low)} to ${money(item.startup_cost_high)}`],
+    ["Estimated SOM", `${money(som.base)} a year (${money(som.low)} to ${money(som.high)}). ${whole(som.reachable_customers)} reachable customers × ${+(som.base_share * 100).toFixed(1)}% won × $${whole(som.annual_revenue_per_customer)} each.`],
+    ["Confidence", `${Math.round(item.confidence * 100)}% of the six scores have evidence`],
+    ["Next step", item.next_step],
+  ];
+  return el("dl", { class: "brief" }, lines.map(([name, text]) => el("div", { class: name === "Next step" ? "next" : "" }, el("dt", {}, name), el("dd", {}, text))));
+}
+
 function details(item) {
-  const facts = {
-    "Estimated SOM": `${money(item.som.low)} low, ${money(item.som.base)} base, ${money(item.som.high)} high per year. Base case: ${whole(item.som.reachable_customers)} reachable customers × ${+(item.som.base_share * 100).toFixed(1)}% won × $${whole(item.som.annual_revenue_per_customer)} each.`,
-    "Confidence": `${Math.round(item.confidence * 100)}% of the six scores have evidence`,
-    "Customers": item.customers,
-    "Competitors": item.competitors.join(", "),
-    "Monetization": item.monetization,
-    "Cost to start": `${money(item.startup_cost_low)} to ${money(item.startup_cost_high)}`,
-    "Next step": item.next_step,
-  };
-  return el("div", { class: "detail-grid" },
-    el("p", { class: "lead" }, item.problem),
-    el("section", {}, el("h3", {}, "Search volume"), lineChart(item.trend, `Monthly searches for ${item.name}`)),
-    el("section", {}, el("h3", {}, "Evidence (simulated)"), item.signals.length
-      ? table(["Measures", "Source", "Reading", "Score"], item.signals.map((s) => [CRITERIA[s.criterion], s.source_name, s.reading, s.score.toFixed(1)]))
-      : el("p", { class: "sub" }, "No sources are turned on.")),
-    el("section", { class: "lead" }, el("dl", {}, Object.entries(facts).flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))));
+  return el("div", {},
+    brief(item),
+    el("div", { class: "detail-grid" },
+      el("section", {}, el("h3", {}, "Monthly searches"), trailChart(item.trend, `Monthly searches for ${item.name}`, 460)),
+      el("section", {}, el("h3", {}, "Evidence (simulated)"), item.signals.length
+        ? table(["Measures", "Source", "Reading", "Score"], item.signals.map((s) => [CRITERIA[s.criterion], s.source_name, s.reading, s.score.toFixed(1)]))
+        : el("p", { class: "sub" }, "No sources are turned on."))));
 }
 
 async function ruleOut(item, row) {

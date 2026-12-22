@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>SEO-SOM sandbox</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/styles.css">
@@ -17,46 +17,50 @@
     <a href="#/settings" data-nav="settings">Settings</a>
     <a href="/docs">API docs</a>
   </nav>
+  <p class="notice">Simulated data, not for real decisions</p>
 </header>
-<p class="notice">Sandbox: every opportunity and figure here is simulated.</p>
+<div class="plates" aria-hidden="true"></div>
 
 <main id="dashboard">
-  <h1>Which markets are worth pursuing?</h1>
-  <form id="filters" class="filters" aria-label="Search objective">
-    <label class="wide">Market, industry or product <input name="q" type="search" maxlength="100" placeholder="For example, sleep or landlords"></label>
-    <label>Objective <select name="objective"><option value="">All objectives</option></select></label>
-    <label>Customers <select name="segment"><option value="">All customers</option></select></label>
-    <label>Geography <select name="geography"><option value="">All regions</option></select></label>
-    <label>Business model <select name="business_model"><option value="">All models</option></select></label>
-    <label class="narrow">Min price ($) <input name="min_price" type="number" min="0" step="any" inputmode="decimal"></label>
-    <label class="narrow">Max price ($) <input name="max_price" type="number" min="0" step="any" inputmode="decimal"></label>
-    <button type="reset">Clear</button>
-  </form>
-  <p id="plan" class="plan" hidden></p>
+  <section class="find" aria-labelledby="page-title">
+    <h1 id="page-title">Market opportunities</h1>
+    <form id="filters" class="filters" aria-label="Search objective">
+      <label class="wide"><span class="unseen">Market, industry or product</span><input name="q" type="search" maxlength="100" placeholder="Market, industry or product"></label>
+      <label><span class="unseen">Objective</span><select name="objective"><option value="">All objectives</option></select></label>
+      <label><span class="unseen">Customers</span><select name="segment"><option value="">All customers</option></select></label>
+      <label><span class="unseen">Geography</span><select name="geography"><option value="">All regions</option></select></label>
+      <label><span class="unseen">Business model</span><select name="business_model"><option value="">All models</option></select></label>
+      <label class="narrow"><span class="unseen">Minimum price in dollars</span><input name="min_price" type="number" min="0" step="any" inputmode="decimal" placeholder="Min $"></label>
+      <label class="narrow"><span class="unseen">Maximum price in dollars</span><input name="max_price" type="number" min="0" step="any" inputmode="decimal" placeholder="Max $"></label>
+      <button type="reset">Clear</button>
+    </form>
+    <p id="plan" class="plan" hidden></p>
+  </section>
 
   <div id="results">
     <div class="overview">
-      <section class="panel" aria-labelledby="trend-title">
-        <h2 id="trend-title">Search volume</h2>
-        <p class="sub">Monthly searches for everything on the leaderboard, combined</p>
+      <section aria-labelledby="trend-title">
+        <div class="section-head">
+          <h2 id="trend-title">Monthly searches, top 10 combined</h2>
+          <p class="legend"><span class="now">Last 12 months</span><span class="before">Year before</span></p>
+        </div>
         <div id="trend"></div>
       </section>
-      <section class="panel" aria-labelledby="sources-title">
-        <h2 id="sources-title">Sources</h2>
-        <p class="sub">Average score each source gave, from 1 to 5</p>
+      <section aria-labelledby="sources-title">
+        <div class="section-head"><h2 id="sources-title">Average score by source</h2></div>
         <div id="sources"></div>
       </section>
     </div>
 
     <section aria-labelledby="board-title">
-      <div class="board-head">
+      <div class="section-head">
         <div>
-          <h2 id="board-title">Top 10 opportunities</h2>
+          <h2 id="board-title">Top 10</h2>
           <p class="sub" id="board-sub"></p>
         </div>
         <div class="actions">
           <button type="button" id="export-csv">Download CSV</button>
-          <button type="button" id="export-sheets">Export to Google Sheets</button>
+          <button type="button" id="export-sheets">Send to Google Sheets</button>
         </div>
       </div>
       <div id="board"></div>
@@ -70,26 +74,26 @@
 
 <main id="settings" hidden>
   <h1>Settings</h1>
-  <section class="panel" aria-labelledby="profile-title">
+  <section aria-labelledby="profile-title">
     <h2 id="profile-title">Profile</h2>
     <form id="profile" class="profile">
       <label>Name <input name="name" required maxlength="100" autocomplete="name"></label>
       <label>Email <input name="email" type="email" maxlength="200" autocomplete="email"></label>
       <label>Company <input name="company" maxlength="100" autocomplete="organization"></label>
       <label>Role <input name="role" maxlength="100" autocomplete="organization-title"></label>
-      <button class="primary">Save profile</button>
+      <button>Save profile</button>
     </form>
   </section>
-  <section class="panel" aria-labelledby="sheets-title">
+  <section aria-labelledby="sheets-title">
     <h2 id="sheets-title">Google Sheets</h2>
     <p class="sub">Simulated. Exports show what would be written, and nothing is sent to Google.</p>
     <form id="sheets" class="sheets">
       <label class="check"><input type="checkbox" name="enabled"> Allow exports to Google Sheets</label>
       <label>Spreadsheet name <input name="spreadsheet_name" required maxlength="100"></label>
-      <button class="primary">Save Google Sheets settings</button>
+      <button>Save Google Sheets settings</button>
     </form>
   </section>
-  <section class="panel" aria-labelledby="connectors-title">
+  <section aria-labelledby="connectors-title">
     <h2 id="connectors-title">Research connectors</h2>
     <p class="sub">Turning one off removes its evidence, which changes scores and lowers confidence. All are simulated, so none needs an API key.</p>
     <ul id="connectors" class="connectors"></ul>
